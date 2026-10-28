@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 14</title>
+    
+</head>
+<body>
+    <h1>User API</h1>
+    
+    <div id="border" style="border:2px solid black; padding:5px; width:fit-content; ">
+        <div id="imgDiv"></div>
+        <div id="nameDiv"></div>
+        <div id="emailDiv"></div>
+        <div id="phoneDiv"></div>
+    </div>
+
+    <script>
+        // create a promise
+        // const p = new Promise((resolve, reject) => {
+        //     const grade = 90;
+        //     if (grade > 50) { resolve('Passed the class'); }
+        //     else { reject('Failed the class'); }
+        // }); 
+        // consume the promise using .then and .catch
+        // p.then( success => console.log(success) ).catch( reason => console.log(reason) ); 
+        // .then handles resolve. .catch handles reject
+        // p.finally(()=>console.log('Done.')); 
+        // .finally handles when promise done
+        
+        // consume promise using await and async
+        // const checkGrade = async()=>{
+        //     try{
+        //         // handle fulfilled state
+        //         const result = await p; // await must be in async func
+        //         console.log(result);
+        //     } catch {
+        //         // handled failed state
+        //         console.log(reason);
+                
+        //     }
+        // }
+        // checkGrade();
+        
+        // https://api.thecatapi.com/v1/images/search gives array of objects
+        
+        
+        const site = 'https://randomuser.me/api/'; 
+
+        // make button in form in body
+        let bttn = document.createElement('button');
+        bttn.type = 'button';
+        bttn.textContent = "Generate Profile"; 
+        let form = document.createElement('form'); 
+        form.action = '#'; 
+        form.appendChild(bttn);
+        document.body.appendChild(form);
+
+        // get div elements
+        let imgDiv = document.getElementById('imgDiv');
+        let nameDiv = document.getElementById('nameDiv');
+        let emailDiv = document.getElementById('emailDiv');
+        let phoneDiv = document.getElementById('phoneDiv');
+
+        // create elements
+        let img = document.createElement('img');
+        let name = document.createElement('name');
+        let email = document.createElement('email');
+        let phone = document.createElement('phone');
+
+        const getUser = async()=>{
+            try {
+                let result = await fetch(site);
+                // format result so js can read it
+                result = await result.json();
+
+                // get image
+                img.src = result.results[0].picture.large;
+                img.alt = 'user picture'; 
+                img.style.width = "300px"; 
+                imgDiv.appendChild(img);
+
+                // get name
+                name.textContent = result.results[0].name.first + ' ' + result.results[0].name.last; 
+                nameDiv.appendChild(name);
+
+                // get email
+                email.textContent = result.results[0].email; 
+                emailDiv.appendChild(email);
+
+                // get phone
+                phone.textContent = result.results[0].phone; 
+                phoneDiv.appendChild(phone);
+
+            } catch {(reason)=>console.log(reason)}
+            
+        }
+        bttn.addEventListener('click', getUser);
+        
+    </script>
+</body>
+</html>

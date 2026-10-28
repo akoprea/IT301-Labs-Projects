@@ -27,8 +27,11 @@ ol {
     border-radius: 3px;
     border-color:darkgoldenrod; 
     
-    padding: 10px 20px 10px 20px; 
+    padding: 10px 20px; 
+    padding-left: 3rem; /* move list items out of border */
 }
+
+
 
 aside {
     text-align: right;
