@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Posts </title>
+
+    <style>
+       body {
+          background-color: #f0f2f5;
+          font-family: Helvetica, Arial, sans-serif;
+       }
+
+       form {
+          min-height: 180px;
+       }
+
+       article, form {
+          background-color: #ffffff;
+          border-radius: 8px;
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+          padding: 12px 16px;
+          margin-bottom: 16px;
+          max-width: 680px;
+          margin-left: auto;
+          margin-right: auto;
+       }
+
+       h2 {
+          color: #050505;
+          font-size: 0.9375rem;
+          font-weight: 600;
+          margin: 0 0 4px 0;
+       }
+
+       p {
+          color: #050505;
+          font-size: 0.9375rem;
+          line-height: 1.3333;
+          margin: 8px 0 0 0;
+       }
+    </style>
+</head>
+
+<body>
+<h1> Welcome to my Posts page! </h1>
+
+    <form action="#">
+
+        <label for="userID">Select User:</label>
+        <select id="userID">
+            <option value="">--Please choose an option--</option>
+            <option value="1">User 1</option>
+            <option value="2">User 2</option>
+            <option value="3">User 3</option>
+            <option value="4">User 4</option>
+            <option value="5">User 5</option>
+            <option value="6">User 6</option>
+            <option value="7">User 7</option>
+        </select>
+
+        <button type="button" id="filterBtn">Filter</button>
+
+        <br><br>
+
+        <label for="displayUserID">Enter User ID:</label>
+        <input type="number" id="displayUserID" min="1" max="10">
+
+        <button type="button" id="displayUserBtn">Display User Posts</button>
+
+        <br><br>
+
+        <label for="postID">Enter Post ID:</label>
+        <input type="number" id="postID" min="1" max="100">
+
+        <button type="button" id="findBtn">Find</button>
+
+    </form>
+
+    <script>
+        let posts = [] // array of posts
+
+        const getPostsFromAPI = async () => {
+            try {
+                let results = await fetch('https://jsonplaceholder.typicode.com/posts');  
+                let P = await results.json();
+                for (let post of P) { posts.push(post); }
+                console.log("fetched posts from API.");
+                
+            } catch (error) { console.log(error); }
+        };
+        
+        function showAllThePostsAtRuntime() {
+            getPostsFromAPI().then( ()=> {
+                
+                function createAPost(postObj) {
+                    // creates an individual post with given postObj Object
+                    let article = document.createElement('article');
+                    article.className = "postArticle";
+                    let h2 = document.createElement('h2');
+                    let p = document.createElement('p');
+                    article.appendChild(h2); 
+                    article.appendChild(p);
+                    document.body.appendChild(article);
+
+                    // don't print post id or user id if they're not valid
+                    let postPart = (postObj.id) ? 'Post #'+ postObj.id : ""; 
+                    let userPart = (postObj.userId) ? 'User #'+ postObj.userId : "";
+                    h2.textContent = postPart +' '+ userPart +' '+ postObj.title;
+                    p.textContent = postObj.body; 
+                    
+                    
+                }
+
+                function deleteAllPosts() {
+                    console.log('removing all post articles (if any)');
+                    
+                    document.querySelectorAll('article').forEach((article) => {
+                        if (article.className == "postArticle") { article.remove() }
+                    });
+                }
+
+                function filterBtnClicked() {
+                    const userIDElement = document.getElementById('userID');
+                    let filterNum = userIDElement.value;
+                    console.log("the filter button was clicked. will show all posts from user: "+ filterNum);
+                    // deleteAllPosts(); // clear all posts
+                    posts.forEach(postObj => { 
+                        if (postObj.userId == filterNum) { console.log(postObj); }
+                    });
+                }
+
+                function displayUserBtnClicked() {
+                    const displayUserIDElement = document.getElementById('displayUserID');
+                    const filterNum = displayUserIDElement.value;
+                    console.log('display user button was clicked. will display all posts from user: '+ filterNum);
+                    
+                    deleteAllPosts(); // clear all posts
+                    posts.forEach(postObj => { 
+                        if (postObj.userId == filterNum) { createAPost(postObj); }
+                    });
+                }
+
+                function findPostBtnClicked() {
+                    const postIDElement = document.getElementById('postID');
+                    const filterNum = postIDElement.value;
+                    console.log('find post button was clicked. will find post with post id: '+ filterNum);
+                    
+                    deleteAllPosts(); // clear all posts
+
+                    // try to find post and create it
+                    const foundPost = posts.find(postObj => { 
+                        if (postObj.id == filterNum) { return postObj; } 
+                        // find func returns undefined if it can't find a post with that id
+                    });
+                    if (foundPost) {
+                        createAPost(foundPost); 
+                    } else {
+                        createAPost({
+                            'userId':null, 
+                            'id':null, 
+                            'title':"Error!", 
+                            'body':"A post with that id could not be found. Please try again."
+                        });
+                    }
+
+                    if (filterNum == "") { // show all posts if empty or not number
+                        console.log("showing all posts because postIDElement value is empty or not number");
+                        deleteAllPosts(); 
+                        posts.forEach(postObj => {
+                            createAPost(postObj); // show all posts
+                        });
+                    }
+                    
+                }
+
+                // at "runtime"
+                let filterBtn = document.getElementById('filterBtn'); // button for user filter
+                filterBtn.addEventListener('click', filterBtnClicked)
+
+                let displayUserBtn = document.getElementById('displayUserBtn'); // button for user filter
+                displayUserBtn.addEventListener('click', displayUserBtnClicked)
+
+                let findPostBtn = document.getElementById('findBtn'); // button for user filter
+                findPostBtn.addEventListener('click', findPostBtnClicked)
+                
+
+                
+                posts.forEach(postObj => {
+                   createAPost(postObj); // show all posts
+                });
+            });
+        }
+        showAllThePostsAtRuntime();
+
+    </script>
+
+</body>
+</html>
