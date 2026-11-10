@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form</title>
+</head>
+<body>
+    <form id="myForm">
+        <label>Name</label>
+        <input id="nameIn" type="text" required="true" placeholder="Name">
+        <label>Email</label>
+        <input id="emailIn" type="email" required="true" placeholder="Email">
+        <label>Password</label>
+        <input id="passwordIn" type="password" required="true" placeholder="Password">
+        <button id="submitBtn">Submit</button>
+    </form>
+    <section id="reqsSection">
+        <p id="lenP">At least 6 characters</p>
+        <p id="specialP">Must include a special character (!@#$...)</p>
+        <p id="upperP">Must include an uppercase letter (A-Z)</p>
+    </section>
+
+    <script>
+        const myForm = document.getElementById('myForm'); 
+        const nameInput = document.getElementById('nameIn'); 
+        const emailInput = document.getElementById('emailIn'); 
+        const passwordInput = document.getElementById('passwordIn'); 
+        
+        const submitBtn = document.getElementById('submitBtn'); 
+        
+        const reqsSection = document.getElementById('reqsSection'); 
+        const lenP = document.getElementById('lenP'); 
+        const specialP = document.getElementById('specialP'); 
+        const upperP = document.getElementById('upperP'); 
+
+        reqsSection.style = "display:none"; // hide this section
+
+        myForm.addEventListener('submit', (event)=>{ // form event listener
+            event.preventDefault(); // prevent page reloading
+            window.location.href = "success.html"; 
+            console.log('form submitted');
+            
+        });
+
+        passwordInput.addEventListener('input', ()=>{
+            console.log(passwordInput.value);
+            if (passwordInput.value.length >= 6) {
+                console.log('good length');
+                
+            }
+            if (/[!@#$%^&*(),.?":{}|<>]/.test(passwordInput.value)) {
+                console.log('good special char');
+            }
+            
+        }); 
+        
+    </script>
+</body>
+</html>
