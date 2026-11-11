@@ -4,15 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Form</title>
+    <style>
+        .correct { color:green }
+        .wrong { color:red }
+    </style>
 </head>
 <body>
     <form id="myForm">
         <label>Name</label>
-        <input id="nameIn" type="text" required="true" placeholder="Name">
+        <input id="nameIn" type="text" required="true" placeholder="Name"><br>
         <label>Email</label>
-        <input id="emailIn" type="email" required="true" placeholder="Email">
+        <input id="emailIn" type="email" required="true" placeholder="Email"><br>
         <label>Password</label>
-        <input id="passwordIn" type="password" required="true" placeholder="Password">
+        <input id="passwordIn" type="password" required="true" placeholder="Password"><br>
         <button id="submitBtn">Submit</button>
     </form>
     <section id="reqsSection">
@@ -23,8 +27,8 @@
 
     <script>
         const myForm = document.getElementById('myForm'); 
-        const nameInput = document.getElementById('nameIn'); 
-        const emailInput = document.getElementById('emailIn'); 
+        // const nameInput = document.getElementById('nameIn'); 
+        // const emailInput = document.getElementById('emailIn'); 
         const passwordInput = document.getElementById('passwordIn'); 
         
         const submitBtn = document.getElementById('submitBtn'); 
@@ -35,24 +39,48 @@
         const upperP = document.getElementById('upperP'); 
 
         reqsSection.style = "display:none"; // hide this section
+        lenP.classList.add('wrong');    // set class of paragraphs to wrong
+        specialP.classList.add('wrong'); 
+        upperP.classList.add('wrong'); 
 
         myForm.addEventListener('submit', (event)=>{ // form event listener
             event.preventDefault(); // prevent page reloading
-            window.location.href = "success.html"; 
-            console.log('form submitted');
-            
+
+            // check if password is good then submit
+            // I know there's better ways to do this with variables but this is how I'm doing it
+            if ( 
+                lenP.className == 'correct' & 
+                specialP.className == 'correct' & 
+                upperP.className == 'correct' 
+            ) {
+                window.location.href = "success.html"; 
+                console.log('form submitted');
+            }
         });
 
         passwordInput.addEventListener('input', ()=>{
-            console.log(passwordInput.value);
+            // console.log(passwordInput.value);            
+            reqsSection.style = "display:block"; // unhide feedback section once user has started entering password 
+
+            // check length
             if (passwordInput.value.length >= 6) {
-                console.log('good length');
-                
-            }
-            if (/[!@#$%^&*(),.?":{}|<>]/.test(passwordInput.value)) {
-                console.log('good special char');
-            }
+                console.log('good length', passwordInput.value);
+                lenP.className = 'correct';
+            } else { lenP.className = 'wrong'; }
             
+            // check special
+            if (/[!@#$%^&*(),.?":{}|<>]/.test(passwordInput.value)) {
+                console.log('good special', passwordInput.value);
+                specialP.className = 'correct';
+            } else { specialP.className = 'wrong'; }
+            
+            // check upper
+            if (/[A-Z]/.test(passwordInput.value)) {
+                console.log('good upper', passwordInput.value);
+                upperP.className = 'correct';
+            } else { upperP.className = 'wrong'; }
+
+
         }); 
         
     </script>
