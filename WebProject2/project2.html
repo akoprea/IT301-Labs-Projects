@@ -56,6 +56,9 @@
         #searchOutputSection div {
             display: block;
             padding: 20px 5px;
+            border: 2px solid black; 
+            border-radius: 5px;
+            margin: 5px;
         }
 
         main .sidebyside {
@@ -151,7 +154,6 @@
         const db = firebase.firestore();
         console.log('firebase initialized');
 
-
         const recipeNameInput = document.getElementById('recipeNameInput');
         const numServingsInput = document.getElementById('numServingsInput');
         const cookTimeInput = document.getElementById('cookTimeInput');
@@ -167,14 +169,43 @@
 
         const searchOutputSection = document.getElementById('searchOutputSection');
 
+        // make ingredients input box bigger (https://stackoverflow.com/a/21506308)
+        ingredientsInput.style.height = "100px";
+        ingredientsInput.style.width = "400px";
 
-        async function getAllRecipes(params) {
+
+        //TODO ADD AUTHENTICATION
+        // - UPDATE DATABASE ENTRIES WITH AUTHOR
+        // - SET RULES FOR USERS?
+
+        //TODO BETTER STYLE
+
+
+        async function getAllFromDatabase() {
             console.log('getting all recipes from db');
             try {
                 const snapshot = await db.collection('recipes').get();
+                return snapshot;
+            } catch (error) {
+                console.error("Firebase error:", error);
+                alert("Could not retrieve your data.");
+            }
+        }
+
+        async function showRecipesByName(params) {
+            // show recipes where recipeNameInput.value is substring of a recipe name 
+            try {
+                const snapshot = await getAllFromDatabase();
                 snapshot.forEach(doc => {
                     let newDiv = document.createElement('div');
-                    
+
+                    // console.log( String(doc.data().recipeName).toLowerCase().search(String(recipeNameInput.value).toLowerCase()) );
+                    // skip this recipe if recipeNameInput.value isn't substring of recipeName
+                    if (String(doc.data().recipeName).toLowerCase().search(String(recipeNameInput.value).toLowerCase()) == -1) {
+                        // console.log('skipping '+ doc.data().recipeName );
+                        return;
+                    }
+
                     [ // put all the values in their own paragraph
                         'Name: ' + doc.data().recipeName,
                         'Servings: ' + doc.data().numServings,
@@ -183,31 +214,65 @@
                         'Ingredients: ' + doc.data().ingredients,
                         'Comments: ' + doc.data().comments,
                     ].forEach(field => {
-                        if (field.split(': ')[1]) { // add paragraph if field has a value
+                        if (field.split(': ')[1]) { // add paragraph if field has a value from the database
                             let newP = document.createElement('p');
                             newP.textContent = field;
                             newDiv.appendChild(newP); // put each field in the div
                         }
 
                     });
-                    // let infoString = `Name: ${doc.data().recipeName} 
-                    //             Servings: ${doc.data().numServings} 
-                    //             Cook Time: ${doc.data().cookTime} 
-                    //             Date: ${doc.data().date} 
-                    //             Ingredients: ${doc.data().ingredients} 
-                    //             Comments: ${doc.data().comments} `
-                    // console.log(infoString);
-                    // let newP = document.createElement('p');
-                    // newP.textContent = infoString;
-                    // newDiv.appendChild(newP);
-
                     searchOutputSection.appendChild(newDiv); //  put each div in the output section
                 });
             } catch (error) {
-                console.error("Firebase error:", error);
-                alert("Could not retrieve your data.");
+                console.error("Error:", error);
             }
         }
+
+
+        async function showRecipesByIngredient(params) {
+            // show recipes where ingredientsInput.value is in ingredients
+            try {
+                const snapshot = await getAllFromDatabase();
+                snapshot.forEach(doc => {
+                    let newDiv = document.createElement('div');
+
+                    // split current doc's ingredients
+                    let words = [];
+                    if (doc.data().ingredients.search(',') == -1) { // if no commas in ingredients
+                        // console.log('splitting by spaces');
+                        words = doc.data().ingredients.split(' '); // split by spaces
+                    } else {                    // else
+                        // console.log('splitting by commas');
+                        words = doc.data().ingredients.split(','); // split by commas
+                    }
+                    console.log(words);
+
+
+                    // skip 
+                    //TODO skip
+
+                    [ // put all the values in their own paragraph
+                        'Name: ' + doc.data().recipeName,
+                        'Servings: ' + doc.data().numServings,
+                        'Cook Time (minutes): ' + doc.data().cookTime,
+                        'Last Cooked: ' + doc.data().date,
+                        'Ingredients: ' + doc.data().ingredients,
+                        'Comments: ' + doc.data().comments,
+                    ].forEach(field => {
+                        if (field.split(': ')[1]) { // add paragraph if field has a value from the database
+                            let newP = document.createElement('p');
+                            newP.textContent = field;
+                            newDiv.appendChild(newP); // put each field in the div
+                        }
+
+                    });
+                    searchOutputSection.appendChild(newDiv); //  put each div in the output section
+                });
+            } catch (error) {
+                console.error("Error:", error);
+            }
+        }
+
 
         createBtn.addEventListener('click', async () => {
             console.log('create button clicked');
@@ -249,7 +314,7 @@
                 searchOutputSection.removeChild(searchOutputSection.lastChild);
             }
 
-            let response = await getAllRecipes();
+            let response = await showRecipesByName();
         });
 
         ingredientSearchBtn.addEventListener('click', async () => {
@@ -259,7 +324,7 @@
                 searchOutputSection.removeChild(searchOutputSection.lastChild);
             }
 
-            let response = await getAllRecipes();
+            let response = await showRecipesByIngredient();
         });
 
 
