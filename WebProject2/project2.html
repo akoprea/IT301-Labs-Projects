@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What can I cook with this?</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            padding: 0px;
+            margin: 0px;
+        }
+
+        body * {
+            padding: 0px 5px;
+            margin: 0px 5px;
+        }
+
+        section {
+            padding-bottom: 25px;
+        }
+
+        input {
+            min-height: 25px;
+        }
+
+        /* from gallery css */
+        body {
+            /* display: flex;
+            flex-direction: column; */
+            margin: 0px;
+            height: 100vh;
+            margin-left: 25px;
+            background-color: rgb(172, 216, 218);
+            color: darkorchid;
+        }
+
+        h1,
+        h2 {
+            color: rgb(60, 0, 139)
+        }
+
+        footer {
+            /* position: static;  */
+            background-color: rgb(114, 105, 172);
+            /* margin-top:20px; */
+        }
+
+        footer a {
+            color: darkorchid;
+        }
+
+
+        #searchOutputSection div {
+            display: block;
+            padding: 20px 5px;
+        }
+
+        main .sidebyside {
+            display: flex;
+            flex-direction: row;
+            min-width: 50%;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>What can I cook with this?</h1>
+    </header>
+    <main>
+        <div class="sidebyside">
+            <section>
+                <form id="myForm">
+                    <h2>Entry Info</h2>
+                    <label>Name</label><input id="recipeNameInput" type="text"><br>
+                    <label>Servings Count</label><input id="numServingsInput" type="number" min=1 max=50><br>
+                    <label>Cook Time (in minutes)</label><input id="cookTimeInput" type="text"><br>
+                    <label>Last Cooked</label><input id="dateInput" type="date"><br>
+                    <br>
+                    <label>Ingredients</label><br>
+                    <input id="ingredientsInput" type="text" value="">
+                    <br>
+                    <label>Comment</label><input id="commentsInput" type="text">
+                </form>
+            </section>
+            <!-- <hr> -->
+
+            <section>
+                <h2>Action</h2>
+                <div>
+                    <button id="createBtn" type="button">Create Entry</button>
+                    <p>Requires 'Name' and 'Ingredients' fields to be filled.</p>
+                </div>
+                <br>
+                <div>
+                    <button id="nameSearchBtn" type="button">Search by Recipe Name</button>
+                    <p>Requires 'Name' field. Results appear
+                        below.</p>
+                </div>
+                <br>
+                <div>
+                    <button id="ingredientSearchBtn" type="button">Search by Ingredient</button>
+                    <p>Requires 'Ingredients' field. Ingredients seperated by commas or spaces (not both). Results
+                        appear
+                        below.</p>
+                </div>
+                <br>
+                <div>
+                    <button id="updateBtn" type="button">Update Entry</button>
+                    <p>Requires 'Name' to match an existing name of a database entry. Any field can be filled.</p>
+                </div>
+                <br>
+                <div>
+                    <button id="deleteBtn" type="button">Delete Entry</button>
+                    <p>Requires 'Name' to match an existing name of a database entry. 'Comment' must say "delete me!"
+                    </p>
+                </div>
+
+            </section>
+            <!-- <hr> -->
+        </div>
+
+
+
+
+        <section id="searchOutputSection"></section>
+
+
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+    <script>
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDraXw4ADYMInbmsAuOlZphZu7ZEEgODZ8",
+            authDomain: "it301-project2.firebaseapp.com",
+            projectId: "it301-project2",
+            storageBucket: "it301-project2.firebasestorage.app",
+            messagingSenderId: "972957213109",
+            appId: "1:972957213109:web:ba85f8761ca39d5a3039fc"
+        };
+
+        // Connect to Firebase
+        firebase.initializeApp(firebaseConfig);
+        // Connect to Firestore
+        const db = firebase.firestore();
+        console.log('firebase initialized');
+
+
+        const recipeNameInput = document.getElementById('recipeNameInput');
+        const numServingsInput = document.getElementById('numServingsInput');
+        const cookTimeInput = document.getElementById('cookTimeInput');
+        const dateInput = document.getElementById('dateInput');
+        const ingredientsInput = document.getElementById('ingredientsInput');
+        const commentsInput = document.getElementById('commentsInput');
+
+        const createBtn = document.getElementById('createBtn');
+        const nameSearchBtn = document.getElementById('nameSearchBtn');
+        const ingredientSearchBtn = document.getElementById('ingredientSearchBtn');
+        const updateBtn = document.getElementById('updateBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+
+        const searchOutputSection = document.getElementById('searchOutputSection');
+
+
+        async function getAllRecipes(params) {
+            console.log('getting all recipes from db');
+            try {
+                const snapshot = await db.collection('recipes').get();
+                snapshot.forEach(doc => {
+                    let newDiv = document.createElement('div');
+                    
+                    [ // put all the values in their own paragraph
+                        'Name: ' + doc.data().recipeName,
+                        'Servings: ' + doc.data().numServings,
+                        'Cook Time (minutes): ' + doc.data().cookTime,
+                        'Last Cooked: ' + doc.data().date,
+                        'Ingredients: ' + doc.data().ingredients,
+                        'Comments: ' + doc.data().comments,
+                    ].forEach(field => {
+                        if (field.split(': ')[1]) { // add paragraph if field has a value
+                            let newP = document.createElement('p');
+                            newP.textContent = field;
+                            newDiv.appendChild(newP); // put each field in the div
+                        }
+
+                    });
+                    // let infoString = `Name: ${doc.data().recipeName} 
+                    //             Servings: ${doc.data().numServings} 
+                    //             Cook Time: ${doc.data().cookTime} 
+                    //             Date: ${doc.data().date} 
+                    //             Ingredients: ${doc.data().ingredients} 
+                    //             Comments: ${doc.data().comments} `
+                    // console.log(infoString);
+                    // let newP = document.createElement('p');
+                    // newP.textContent = infoString;
+                    // newDiv.appendChild(newP);
+
+                    searchOutputSection.appendChild(newDiv); //  put each div in the output section
+                });
+            } catch (error) {
+                console.error("Firebase error:", error);
+                alert("Could not retrieve your data.");
+            }
+        }
+
+        createBtn.addEventListener('click', async () => {
+            console.log('create button clicked');
+            // enforce name and ingredients fields
+            if (!recipeNameInput.value || recipeNameInput.value.length < 4) {
+                console.error('will not add to db because of no name or too short');
+                alert("The name of your recipe must be at least 5 characters long. Please try again.");
+                return;
+            }
+            if (!ingredientsInput.value) {
+                console.error('will not add to db because of no ingredients');
+                alert("Your recipe must have ingredients. Please try again.");
+                return;
+            }
+
+            try {
+                const docRef = await db.collection('recipes').add({
+                    recipeName: recipeNameInput.value,
+                    numServings: numServingsInput.value,
+                    cookTime: cookTimeInput.value,
+                    date: dateInput.value,
+                    ingredients: ingredientsInput.value,
+                    comments: commentsInput.value
+                });
+                console.log('data added');
+                alert('Your data saved successfully');
+            } catch (error) {
+                console.error("Firebase error:", error);
+                alert("Could not save your data.");
+            }
+
+        });
+
+
+        nameSearchBtn.addEventListener('click', async () => {
+            console.log('name search button clicked');
+            // remove all existing children
+            while (searchOutputSection.lastChild) {
+                searchOutputSection.removeChild(searchOutputSection.lastChild);
+            }
+
+            let response = await getAllRecipes();
+        });
+
+        ingredientSearchBtn.addEventListener('click', async () => {
+            console.log('ingredient search button clicked');
+            // remove all existing children
+            while (searchOutputSection.lastChild) {
+                searchOutputSection.removeChild(searchOutputSection.lastChild);
+            }
+
+            let response = await getAllRecipes();
+        });
+
+
+
+        // proof of concept
+        // const wordbank = `ball wall talk sing sink yellow free drum task press`;
+        // let uin = 'yellow free crest ball press';
+        // let words = [];
+        // if (uin.search(',') == -1) { // if no commas in user input
+        //     console.log('splitting by spaces');
+        //     words = uin.split(' '); // split by spaces
+        // } else {                    // else
+        //     console.log('splitting by commas');
+        //     words = uin.split(','); // split by commas
+        // }
+        // console.log(words);
+
+        // console.log('indexes:');
+        // for (let word of words) {
+        //     console.log(wordbank.search(word));
+        // }
+
+    </script>
+</body>
+
+</html>
