@@ -30,7 +30,6 @@
                     <label>Comment</label><input id="commentsInput" type="text">
                 </form>
             </section>
-            <!-- <hr> -->
 
             <section>
                 <h2>Control</h2>
@@ -65,15 +64,9 @@
 
                 <aside id="whoami">Logged in as: </aside>
             </section>
-            <!-- <hr> -->
         </div>
 
-
-
-
         <section id="searchOutputSection"></section>
-
-
     </main>
 
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -98,10 +91,10 @@
         const auth = firebase.auth();
         console.log('firebase initialized');
 
-        //TODO ADD AUTHENTICATION
-        // \ UPDATE DATABASE ENTRIES WITH AUTHOR
-        // - SET RULES FOR USERS?
-        // Get auth
+        let whoami = ''; 
+        let uid = ''; 
+
+        // Check auth
         auth.onAuthStateChanged(async function (user) {
             if (user === null) {
                 window.location.href = "signin.html"; // go back to signin page
@@ -112,6 +105,11 @@
 
                 if (snapshot.exists) { // add user's name to page
                     document.getElementById("whoami").textContent += snapshot.data().name + ' ('+ snapshot.data().role +')'; 
+                    
+                    whoami = snapshot.data().name; // set whoami to name
+                    uid = user.uid; 
+                    console.log(`You are ${snapshot.data().name} (${user.uid})`);
+
                 } else {
                     console.log("User record not found.");
                 }
@@ -120,7 +118,7 @@
             }
         });
 
-
+        
         const recipeNameInput = document.getElementById('recipeNameInput');
         const numServingsInput = document.getElementById('numServingsInput');
         const cookTimeInput = document.getElementById('cookTimeInput');
@@ -142,10 +140,6 @@
 
 
 
-
-        //TODO BETTER STYLE - USE AI
-
-
         async function getAllFromDatabase() {
             console.log('getting all recipes from db');
             try {
@@ -159,6 +153,7 @@
 
         async function showRecipesByName(params) {
             // show recipes where recipeNameInput.value is substring of a recipe name 
+            // or all recipes if no name input value
             try {
                 const snapshot = await getAllFromDatabase();
 
@@ -177,8 +172,14 @@
                         return;
                     }
 
+
+                    // name as header for each div
+                    let newH3 = document.createElement('h3'); 
+                    newH3.textContent = doc.data().recipeName; 
+                    newDiv.appendChild(newH3); 
+
                     [ // put all the values in their own paragraph
-                        'Name: ' + doc.data().recipeName,
+                        
                         'Servings: ' + doc.data().numServings,
                         'Cook Time (minutes): ' + doc.data().cookTime,
                         'Last Cooked: ' + doc.data().date,
