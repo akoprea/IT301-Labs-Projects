@@ -178,6 +178,10 @@
                     newH3.textContent = doc.data().recipeName; 
                     newDiv.appendChild(newH3); 
 
+                    if (doc.data().by == whoami) {
+                        console.log('whoami match for this recipe');
+                    }
+
                     [ // put all the values in their own paragraph
                         
                         'Servings: ' + doc.data().numServings,
