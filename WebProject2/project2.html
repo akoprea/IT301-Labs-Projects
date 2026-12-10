@@ -6,70 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>What can I cook with this?</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-            padding: 0px;
-            margin: 0px;
-        }
-
-        body * {
-            padding: 0px 5px;
-            margin: 0px 5px;
-        }
-
-        section {
-            padding-bottom: 25px;
-        }
-
-        input {
-            min-height: 25px;
-        }
-
-        /* from gallery css */
-        body {
-            /* display: flex;
-            flex-direction: column; */
-            margin: 0px;
-            height: 100vh;
-            margin-left: 25px;
-            background-color: rgb(172, 216, 218);
-            color: darkorchid;
-        }
-
-        h1,
-        h2 {
-            color: rgb(60, 0, 139)
-        }
-
-        footer {
-            /* position: static;  */
-            background-color: rgb(114, 105, 172);
-            /* margin-top:20px; */
-        }
-
-        footer a {
-            color: darkorchid;
-        }
-
-
-        #searchOutputSection div {
-            display: block;
-            padding: 20px 5px;
-            border: 2px solid black; 
-            border-radius: 5px;
-            margin: 5px;
-        }
-
-        main .sidebyside {
-            display: flex;
-            flex-direction: row;
-            min-width: 50%;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+    <aside><a href="signin.html" style="text-decoration: none;">&larr; Back to Sign-In</a></aside>
     <header>
         <h1>What can I cook with this?</h1>
     </header>
@@ -92,7 +33,7 @@
             <!-- <hr> -->
 
             <section>
-                <h2>Action</h2>
+                <h2>Control</h2>
                 <div>
                     <button id="createBtn" type="button">Create Entry</button>
                     <p>Requires 'Name' and 'Ingredients' fields to be filled.</p>
@@ -122,6 +63,7 @@
                     </p>
                 </div>
 
+                <aside id="whoami">Logged in as: </aside>
             </section>
             <!-- <hr> -->
         </div>
@@ -136,6 +78,7 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script> <!-- auth library -->
 
     <script>
         // Firebase configuration
@@ -152,7 +95,31 @@
         firebase.initializeApp(firebaseConfig);
         // Connect to Firestore
         const db = firebase.firestore();
+        const auth = firebase.auth();
         console.log('firebase initialized');
+
+        //TODO ADD AUTHENTICATION
+        // \ UPDATE DATABASE ENTRIES WITH AUTHOR
+        // - SET RULES FOR USERS?
+        // Get auth
+        auth.onAuthStateChanged(async function (user) {
+            if (user === null) {
+                window.location.href = "signin.html"; // go back to signin page
+                return;
+            }
+            try {
+                const snapshot = await db.collection("users").doc(user.uid).get(); // get users collection
+
+                if (snapshot.exists) { // add user's name to page
+                    document.getElementById("whoami").textContent += snapshot.data().name + ' ('+ snapshot.data().role +')'; 
+                } else {
+                    console.log("User record not found.");
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        });
+
 
         const recipeNameInput = document.getElementById('recipeNameInput');
         const numServingsInput = document.getElementById('numServingsInput');
@@ -174,11 +141,9 @@
         ingredientsInput.style.width = "400px";
 
 
-        //TODO ADD AUTHENTICATION
-        // - UPDATE DATABASE ENTRIES WITH AUTHOR
-        // - SET RULES FOR USERS?
 
-        //TODO BETTER STYLE
+
+        //TODO BETTER STYLE - USE AI
 
 
         async function getAllFromDatabase() {
@@ -196,8 +161,14 @@
             // show recipes where recipeNameInput.value is substring of a recipe name 
             try {
                 const snapshot = await getAllFromDatabase();
+
+
                 snapshot.forEach(doc => {
                     let newDiv = document.createElement('div');
+
+                    // console.log(doc.id);
+                    // IMPORTANT: doc.id is document name/id
+
 
                     // console.log( String(doc.data().recipeName).toLowerCase().search(String(recipeNameInput.value).toLowerCase()) );
                     // skip this recipe if recipeNameInput.value isn't substring of recipeName
@@ -213,6 +184,7 @@
                         'Last Cooked: ' + doc.data().date,
                         'Ingredients: ' + doc.data().ingredients,
                         'Comments: ' + doc.data().comments,
+                        'By: ' + doc.data().by, 
                     ].forEach(field => {
                         if (field.split(': ')[1]) { // add paragraph if field has a value from the database
                             let newP = document.createElement('p');
