@@ -18,6 +18,7 @@
         <div class="sidebyside">
             <section>
                 <form id="myForm">
+                    <span id="entryBoxesJumpTo"></span>
                     <h2>Entry Info</h2>
                     <label>Name</label><input id="recipeNameInput" type="text"><br>
                     <label>Servings Count</label><input id="numServingsInput" type="number" min=1 max=50><br>
@@ -25,14 +26,17 @@
                     <label>Last Cooked</label><input id="dateInput" type="date"><br>
                     <br>
                     <label>Ingredients</label><br>
-                    <input id="ingredientsInput" type="text" value="">
+                    <textarea id="ingredientsInput" type="text" value="" wrap="soft"></textarea>
                     <br>
                     <label>Comment</label><input id="commentsInput" type="text">
                 </form>
+                <div>
+                    <button id="clearBtn" type="button">Clear Inputs</button>
+                </div>
             </section>
 
             <section>
-                <h2>Control</h2>
+                <h2>Controls</h2>
                 <div>
                     <button id="createBtn" type="button">Create Entry</button>
                     <p>Requires 'Name' and 'Ingredients' fields to be filled.</p>
@@ -40,33 +44,44 @@
                 <br>
                 <div>
                     <button id="nameSearchBtn" type="button">Search by Recipe Name</button>
-                    <p>Requires 'Name' field. Results appear
-                        below.</p>
+                    <p>Requires 'Name' field. If 'Name' is empty, all recipes will be shown. Results appear below.</p>
+                    <p>Example: 'chicken' will show all recipes with chicken in the name. </p>
                 </div>
                 <br>
                 <div>
                     <button id="ingredientSearchBtn" type="button">Search by Ingredient</button>
-                    <p>Requires 'Ingredients' field. Ingredients seperated by commas or spaces (not both). Results
-                        appear
-                        below.</p>
+                    <p>Requires 'Ingredients' field. Ingredients should seperated by commas or spaces (not both). Will
+                        show results that contain ANY of the listed ingredients. Results
+                        appear below.</p>
+                    <p>Example: 'cinnamon, bourbon' will show any recipes with either cinnamon or bourbon. </p>
                 </div>
                 <br>
                 <div>
                     <button id="updateBtn" type="button">Update Entry</button>
-                    <p>Requires 'Name' to match an existing name of a database entry. Any field can be filled.</p>
+                    <p>Requires 'Name' to match an existing name of a database entry. You must be the owner of the
+                        recipe or an
+                        admin user.</p>
                 </div>
                 <br>
                 <div>
                     <button id="deleteBtn" type="button">Delete Entry</button>
-                    <p>Requires 'Name' to match an existing name of a database entry. 'Comment' must say "delete me!"
+                    <p>Requires 'Name' to match an existing name of a recipe. You must be the owner of the recipe or an
+                        admin user.
                     </p>
                 </div>
 
+                <div>
+                    <button id="showAllBtn" type="button">Show All Entries</button>
+                </div>
+                <br>
+
                 <aside id="whoami">Logged in as: </aside>
             </section>
+
         </div>
 
-        <section id="searchOutputSection"></section>
+        <section id="searchOutputSection">
+        </section>
     </main>
 
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -89,12 +104,13 @@
         // Connect to Firestore
         const db = firebase.firestore();
         const auth = firebase.auth();
+
         console.log('firebase initialized');
 
-        let whoami = ''; 
-        let uid = ''; 
-
         // Check auth
+        let myName = '';
+        let myUID = '';
+        let myRole = '';
         auth.onAuthStateChanged(async function (user) {
             if (user === null) {
                 window.location.href = "signin.html"; // go back to signin page
@@ -104,10 +120,11 @@
                 const snapshot = await db.collection("users").doc(user.uid).get(); // get users collection
 
                 if (snapshot.exists) { // add user's name to page
-                    document.getElementById("whoami").textContent += snapshot.data().name + ' ('+ snapshot.data().role +')'; 
-                    
-                    whoami = snapshot.data().name; // set whoami to name
-                    uid = user.uid; 
+                    document.getElementById("whoami").textContent += snapshot.data().name + ' (' + snapshot.data().role + ')';
+
+                    myName = snapshot.data().name; // set myName to name
+                    myUID = user.uid;
+                    myRole = snapshot.data().role;
                     console.log(`You are ${snapshot.data().name} (${user.uid})`);
 
                 } else {
@@ -118,7 +135,7 @@
             }
         });
 
-        
+
         const recipeNameInput = document.getElementById('recipeNameInput');
         const numServingsInput = document.getElementById('numServingsInput');
         const cookTimeInput = document.getElementById('cookTimeInput');
@@ -131,19 +148,39 @@
         const ingredientSearchBtn = document.getElementById('ingredientSearchBtn');
         const updateBtn = document.getElementById('updateBtn');
         const deleteBtn = document.getElementById('deleteBtn');
+        const clearBtn = document.getElementById('clearBtn');
 
+        const entryBoxesJumpTo = document.getElementById('entryBoxesJumpTo');
         const searchOutputSection = document.getElementById('searchOutputSection');
 
         // make ingredients input box bigger (https://stackoverflow.com/a/21506308)
         ingredientsInput.style.height = "100px";
         ingredientsInput.style.width = "400px";
 
+        let recipeSnapshot;
 
+        function clearOutputSection() {
+            // remove all existing children
+            while (searchOutputSection.lastChild) {
+                searchOutputSection.removeChild(searchOutputSection.lastChild);
+            }
+        }
+
+        function cleanInputs() {
+            // remove leading and trailing whitespaces for all inputs before they are used.
+            recipeNameInput.value = recipeNameInput.value.trim();
+            numServingsInput.value = numServingsInput.value.trim();
+            cookTimeInput.value = cookTimeInput.value.trim();
+            dateInput.value = dateInput.value.trim();
+            ingredientsInput.value = ingredientsInput.value.trim();
+            commentsInput.value = commentsInput.value.trim();
+        }
 
         async function getAllFromDatabase() {
             console.log('getting all recipes from db');
             try {
                 const snapshot = await db.collection('recipes').get();
+                recipeSnapshot = snapshot; // save local copy
                 return snapshot;
             } catch (error) {
                 console.error("Firebase error:", error);
@@ -151,108 +188,156 @@
             }
         }
 
+        function writeEntriestoDiv(doc) {
+            // creates div for recipes so that they're uniform 
+            let newDiv = document.createElement('div');
+
+            // name as header for each div
+            let newH3 = document.createElement('h3');
+            newH3.textContent = doc.data().recipeName;
+            newDiv.appendChild(newH3);
+
+            [ // put all the values in their own paragraph
+
+                'Servings: ' + doc.data().numServings,
+                'Cook Time (minutes): ' + doc.data().cookTime,
+                'Last Cooked: ' + doc.data().date,
+                'Ingredients: ' + doc.data().ingredients,
+                'Comments: ' + doc.data().comments,
+                // 'Created By: ' + doc.data().createdBy,
+            ].forEach(field => {
+                if (field.split(': ')[1]) { // add paragraph if field has a value from the database
+                    let newP = document.createElement('p');
+                    newP.textContent = field;
+                    newDiv.appendChild(newP); // put each field in the div
+                }
+
+            });
+
+            // note if user owns it for each div
+            if (myUID == doc.data().createdBy) {
+                let newP = document.createElement('p');
+                newP.textContent = "Owned by you!"
+                newP.style = "text-decoration: underline; color:#a13904;"
+                newDiv.appendChild(newP);
+            }
+
+            if (myRole == 'admin' || myUID == doc.data().createdBy) {
+                // add select button for entries the user owns, or if they're admin
+                let selectBtn = document.createElement('button');
+                selectBtn.textContent = 'Select';
+                selectBtn.style = "width:75px; "; // color: #547e5c;  padding: 0; border: none; background: none;
+                selectBtn.addEventListener('click', () => {
+                    recipeNameInput.value = doc.data().recipeName;
+                    numServingsInput.value = doc.data().numServings;
+                    cookTimeInput.value = doc.data().cookTime;
+                    dateInput.value = doc.data().date;
+                    ingredientsInput.value = doc.data().ingredients;
+                    commentsInput.value = doc.data().comments;
+
+                    entryBoxesJumpTo.scrollIntoView(); // scroll to input boxes
+                });
+                newDiv.appendChild(selectBtn);
+            }
+
+            return newDiv;
+        }
+
+        const showAllBtn = document.getElementById('showAllBtn')
+            .addEventListener('click', async () => {
+                clearOutputSection();
+                try {
+                    const snapshot = await getAllFromDatabase();
+                    snapshot.forEach(doc => {
+                        let newDiv = writeEntriestoDiv(doc);
+                        searchOutputSection.appendChild(newDiv); //  put each div in the output section
+                    });
+                    searchOutputSection.scrollIntoView();
+                } catch (error) {
+                    console.error("Error:", error);
+                }
+            });
+
         async function showRecipesByName(params) {
             // show recipes where recipeNameInput.value is substring of a recipe name 
             // or all recipes if no name input value
+            cleanInputs();
             try {
                 const snapshot = await getAllFromDatabase();
-
-
                 snapshot.forEach(doc => {
-                    let newDiv = document.createElement('div');
-
-                    // console.log(doc.id);
-                    // IMPORTANT: doc.id is document name/id
-
-
                     // console.log( String(doc.data().recipeName).toLowerCase().search(String(recipeNameInput.value).toLowerCase()) );
                     // skip this recipe if recipeNameInput.value isn't substring of recipeName
-                    if (String(doc.data().recipeName).toLowerCase().search(String(recipeNameInput.value).toLowerCase()) == -1) {
+                    if (!String(doc.data().recipeName).toLowerCase().includes(String(recipeNameInput.value).toLowerCase())) {
                         // console.log('skipping '+ doc.data().recipeName );
                         return;
                     }
 
+                    let newDiv = writeEntriestoDiv(doc);
 
-                    // name as header for each div
-                    let newH3 = document.createElement('h3'); 
-                    newH3.textContent = doc.data().recipeName; 
-                    newDiv.appendChild(newH3); 
-
-                    if (doc.data().by == whoami) {
-                        console.log('whoami match for this recipe');
-                    }
-
-                    [ // put all the values in their own paragraph
-                        
-                        'Servings: ' + doc.data().numServings,
-                        'Cook Time (minutes): ' + doc.data().cookTime,
-                        'Last Cooked: ' + doc.data().date,
-                        'Ingredients: ' + doc.data().ingredients,
-                        'Comments: ' + doc.data().comments,
-                        'By: ' + doc.data().by, 
-                    ].forEach(field => {
-                        if (field.split(': ')[1]) { // add paragraph if field has a value from the database
-                            let newP = document.createElement('p');
-                            newP.textContent = field;
-                            newDiv.appendChild(newP); // put each field in the div
-                        }
-
-                    });
                     searchOutputSection.appendChild(newDiv); //  put each div in the output section
+                    searchOutputSection.scrollIntoView();
                 });
             } catch (error) {
                 console.error("Error:", error);
             }
         }
-
 
         async function showRecipesByIngredient(params) {
             // show recipes where ingredientsInput.value is in ingredients
+            // checks if ANY of the ingredients match
+            cleanInputs();
             try {
                 const snapshot = await getAllFromDatabase();
-                snapshot.forEach(doc => {
-                    let newDiv = document.createElement('div');
 
+                // split ingredients field for OR search
+                let ingredientsORList = [];
+                if (ingredientsInput.value.search(',') == -1) { // if no commas in ingredients
+                    // console.log('splitting by spaces');
+                    ingredientsORList = ingredientsInput.value.split(' '); // split by spaces
+                } else {                    // else
+                    // console.log('splitting by commas');
+                    ingredientsORList = ingredientsInput.value.split(','); // split by commas
+                }
+                console.log(ingredientsORList);
+
+                snapshot.forEach(doc => {
                     // split current doc's ingredients
-                    let words = [];
+                    let foodsList = [];
                     if (doc.data().ingredients.search(',') == -1) { // if no commas in ingredients
                         // console.log('splitting by spaces');
-                        words = doc.data().ingredients.split(' '); // split by spaces
+                        foodsList = doc.data().ingredients.split(' '); // split by spaces
                     } else {                    // else
                         // console.log('splitting by commas');
-                        words = doc.data().ingredients.split(','); // split by commas
+                        foodsList = doc.data().ingredients.split(','); // split by commas
                     }
-                    console.log(words);
+                    // console.log(foodsList);
 
+                    // skip condition -- skips by default unless it finds the ingredient
+                    let shouldSkip = true;
+                    for (const element of ingredientsORList) {
+                        foodsList.forEach(food => {
+                            if (food.search(element) != -1) {
+                                console.log(`found ${ingredientsInput.value} in ${food}`);
+                                shouldSkip = false;
+                            }
+                        });
+                    }
+                    if (shouldSkip) return;
 
-                    // skip 
-                    //TODO skip
+                    let newDiv = writeEntriestoDiv(doc);
 
-                    [ // put all the values in their own paragraph
-                        'Name: ' + doc.data().recipeName,
-                        'Servings: ' + doc.data().numServings,
-                        'Cook Time (minutes): ' + doc.data().cookTime,
-                        'Last Cooked: ' + doc.data().date,
-                        'Ingredients: ' + doc.data().ingredients,
-                        'Comments: ' + doc.data().comments,
-                    ].forEach(field => {
-                        if (field.split(': ')[1]) { // add paragraph if field has a value from the database
-                            let newP = document.createElement('p');
-                            newP.textContent = field;
-                            newDiv.appendChild(newP); // put each field in the div
-                        }
-
-                    });
                     searchOutputSection.appendChild(newDiv); //  put each div in the output section
+                    searchOutputSection.scrollIntoView();
                 });
             } catch (error) {
                 console.error("Error:", error);
             }
         }
 
-
+        // handle create entry
         createBtn.addEventListener('click', async () => {
             console.log('create button clicked');
+            cleanInputs();
             // enforce name and ingredients fields
             if (!recipeNameInput.value || recipeNameInput.value.length < 4) {
                 console.error('will not add to db because of no name or too short');
@@ -272,7 +357,8 @@
                     cookTime: cookTimeInput.value,
                     date: dateInput.value,
                     ingredients: ingredientsInput.value,
-                    comments: commentsInput.value
+                    comments: commentsInput.value,
+                    createdBy: myUID, // add user id
                 });
                 console.log('data added');
                 alert('Your data saved successfully');
@@ -286,23 +372,120 @@
 
         nameSearchBtn.addEventListener('click', async () => {
             console.log('name search button clicked');
-            // remove all existing children
-            while (searchOutputSection.lastChild) {
-                searchOutputSection.removeChild(searchOutputSection.lastChild);
-            }
-
+            clearOutputSection();
             let response = await showRecipesByName();
         });
 
         ingredientSearchBtn.addEventListener('click', async () => {
             console.log('ingredient search button clicked');
-            // remove all existing children
-            while (searchOutputSection.lastChild) {
-                searchOutputSection.removeChild(searchOutputSection.lastChild);
-            }
-
+            clearOutputSection();
             let response = await showRecipesByIngredient();
         });
+
+        deleteBtn.addEventListener('click', async () => {
+            console.log('delete button clicked');
+            cleanInputs();
+            await getAllFromDatabase();
+            try {
+                // find document to delete based on RecipeName
+                const docToDelete = recipeSnapshot.docs.find(doc =>
+                    doc.data().recipeName === recipeNameInput.value
+                );
+                console.log('planning to delete recipe:', docToDelete.id, "aka", recipeNameInput.value);
+
+                if (!docToDelete) {
+                    console.warn('recipe not found');
+                    alert('A recipe with that name could not be found.');
+                    return;
+                }
+
+                console.log("Recipe owner:", docToDelete.data().createdBy);
+                console.log("Current user:", myUID);
+                console.log("User role:", (await db.collection('users')
+                    .doc(myUID).get()).data().role);
+
+                await db.collection('recipes').doc(docToDelete.id).delete();
+                console.log('Recipe deleted successfully!');
+                alert('Recipe deleted successfully!');
+
+
+            } catch (error) {
+                console.error('Deletion failed. Error:', error);
+                alert('Deletion failed. Check the name of the recipe, that it exists, and that you own it.')
+            }
+            showRecipesByName();
+        });
+
+        updateBtn.addEventListener('click', async () => {
+            console.log('update button clicked');
+            cleanInputs();
+            await getAllFromDatabase();
+            clearOutputSection();
+            try {
+                // find document to update based on recipeName
+                const docToUpdate = recipeSnapshot.docs.find(doc =>
+                    doc.data().recipeName === recipeNameInput.value
+                );
+
+                if (!docToUpdate) {
+                    console.warn('recipe not found');
+                    alert('A recipe with that name could not be found.');
+                    return;
+                }
+
+                console.log('planning to update recipe:', docToUpdate.id, "aka", recipeNameInput.value);
+
+                console.log("Recipe owner:", docToUpdate.data().createdBy);
+                console.log("Current user:", myUID);
+                console.log("User role:", (await db.collection('users')
+                    .doc(myUID).get()).data().role);
+
+                // only update fields that have new values
+                updateDict = {}
+                if (cookTimeInput.value) {
+                    updateDict['cookTime'] = cookTimeInput.value;
+                }
+                if (numServingsInput.value) {
+                    updateDict['numServings'] = numServingsInput.value;
+                }
+                if (ingredientsInput.value) {
+                    updateDict['ingredients'] = ingredientsInput.value;
+                }
+                if (commentsInput.value) {
+                    updateDict['comments'] = commentsInput.value;
+                }
+                if (dateInput.value) {
+                    updateDict['date'] = dateInput.value;
+                }
+                // prevent ownership from being changed if an admin updates the entry
+                updateDict['createdBy'] = docToUpdate.data().createdBy;
+
+                await db.collection('recipes')
+                    .doc(docToUpdate.id)
+                    .update(updateDict);
+                console.log('Recipe updated successfully!');
+                alert('Recipe updated successfully!');
+                showRecipesByName(); // show the new entry
+
+                searchOutputSection.scrollIntoView();
+            } catch (error) {
+                console.error('Update failed. Error:', error);
+                alert('Update failed. Check the name of the recipe, that it exists, and that you own it.')
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            recipeNameInput.value = '';
+            numServingsInput.value = '';
+            cookTimeInput.value = '';
+            dateInput.value = '';
+            ingredientsInput.value = '';
+            commentsInput.value = '';
+        })
+
+
+        getAllFromDatabase(); // get recipes when page loads
+
 
 
 
